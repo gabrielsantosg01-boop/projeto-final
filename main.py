@@ -2,53 +2,58 @@ import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
 
-def get_bbc_world_news():
-    url = "https://www.bbc.com/portuguese/topics/c7zp57yyz25t"
-    headers = {'User-Agent': 'Mozilla/5.0'}
+def get_g1_politica_news():
+    url = "https://g1.globo.com/politica/"
+    # Cabeçalhos completos para simular um navegador Chrome real
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7',
+        'Accept-Encoding': 'gzip, deflate, br',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
+        'Connection': 'keep-alive',
+        'Upgrade-Insecure-Requests': '1'
+    }
     
     try:
         response = requests.get(url, headers=headers, timeout=10)
-        soup = BeautifulSoup(response.text, 'html.parser')
+        response.raise_for_status() # Lança um erro para status codes HTTP ruins
+        soup = BeautifulSoup(response.content, 'html.parser')
         
         noticias_encontradas = []
         
-        # Procurar por elementos que contêm as notícias
-        # A estrutura da BBC costuma usar 'div' com classes específicas para artigos.
-        # A inspeção manual da página seria ideal para identificar os seletores exatos.
-        for article_tag in soup.find_all(['article', 'div'], class_=lambda x: x and (
-            'bbc-gs-grid-item' in x or 'qa-story-block' in x or 'promo-unit' in x or 'gel-layout__item' in x
-        )):
-            link_element = article_tag.find('a', href=True)
-            if link_element:
-                titulo = link_element.get_text().strip()
-                link = link_element['href']
+        # Inspecionar o HTML do G1 Política para encontrar os seletores corretos.
+        # O G1 usa 'div' com a classe 'feed-post-body' para cada notícia.
+        for article in soup.find_all('div', class_='feed-post-body', limit=10):
+            title_element = article.find('a', class_='feed-post-link')
+            if title_element:
+                titulo = title_element.get_text().strip()
+                link = title_element['href']
                 
-                # Filtra links irrelevantes e garante que é um link de notícia válido
-                if titulo and len(titulo) > 20 and "http" in link and not any(exclusion in link for exclusion in ["privacy", "cookies", "terms", "help", "topics", "programmes", "_offices"]):
-                    # Garante que o link é completo (HTTPS)
-                    if not link.startswith("https://www.bbc.com"): # Ajustar base_url se necessário
-                        link = "https://www.bbc.com" + link
-                    
-                    noticias_encontradas.append((titulo, link))
-                    if len(noticias_encontradas) >= 10:
-                        break
+                # Garante que o link é completo (HTTPS)
+                if not link.startswith("https://g1.globo.com"): # Ajustar base_url se necessário
+                    link = "https://g1.globo.com" + link
+                
+                noticias_encontradas.append((titulo, link))
         
         return noticias_encontradas
+    except requests.exceptions.RequestException as e:
+        print(f"Erro na requisição: {e}")
+        return []
     except Exception as e:
         print(f"Erro: {e}")
         return []
 
 if __name__ == "__main__":
-    print(f"Buscando notícias do Mundo (BBC Brasil) ({datetime.now().strftime('%d/%m %H:%M')})...")
-    noticias = get_bbc_world_news()
+    print(f"Buscando notícias de Política (G1) ({datetime.now().strftime('%d/%m %H:%M')})...")
+    noticias = get_g1_politica_news()
     
     if noticias:
-        with open("noticias_mundo.txt", "w", encoding="utf-8") as f:
-            f.write(f"RESUMO DE NOTÍCIAS DO MUNDO - BBC Brasil - {datetime.now()}\n\n")
+        with open("noticias_politica.txt", "w", encoding="utf-8") as f:
+            f.write(f"RESUMO DE NOTÍCIAS DE POLÍTICA - G1 - {datetime.now()}\n\n")
             for i, (titulo, link) in enumerate(noticias, 1):
                 msg = f"{i}. {titulo}\n   Link: {link}\n"
                 print(msg)
                 f.write(msg + "\n")
-        print("Sucesso! As notícias foram salvas em 'noticias_mundo.txt'")
+        print("Sucesso! As notícias foram salvas em 'noticias_politica.txt'")
     else:
-        print("Nenhuma notícia específica encontrada no momento na BBC Brasil.")
+        print("Nenhuma notícia específica encontrada no momento no G1 Política.")
